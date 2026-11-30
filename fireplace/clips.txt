@@ -21,6 +21,11 @@ https://videos.pexels.com/video-files/32575073/13890296_1440_2560_30fps.mp4 | Fi
 clips/christmas-living-room.mp4 | Christmas living room | christmas, winter, snow, evening, sound
 clips/azores-rain-deck.mp4 | Azores rain deck | summer, rain, evening, sound
 clips/nyc-loft-night.mp4 | NYC loft night | winter, fall, night, sound
+clips/glamping-tent.mp4 | Glamping tent | summer, clear, evening, sound
+clips/a-frame-snow.mp4 | A-frame in the snow | winter, snow, night, sound
+clips/creek-meadow.mp4 | Creek meadow campfire | spring, clear, day, sound
+clips/beach-bonfire.mp4 | Beach bonfire | summer, clear, evening, sound
+clips/rainy-library.mp4 | Rainy library | rain, fall, winter, evening, sound
 
 # The fire sound under every clip. Swap the file or link to change it.
 # This one is the wood stove sound from the first cat clip, stretched into a 36 second bed.
