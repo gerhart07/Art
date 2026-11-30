@@ -15,9 +15,6 @@
 # Lines that start with # are notes and are skipped.
 
 clips/cat-by-the-stove.mp4 | Cat by the stove | winter, snow, evening, night
-https://videos.pexels.com/video-files/6305999/6305999-uhd_1440_2732_24fps.mp4 | Christmas stockings | christmas
-https://videos.pexels.com/video-files/18086762/18086762-uhd_1440_2560_24fps.mp4 | Tall fireplace
-https://videos.pexels.com/video-files/32575073/13890296_1440_2560_30fps.mp4 | Fireplace glow
 clips/christmas-living-room.mp4 | Christmas living room | christmas, winter, snow, evening, sound
 clips/azores-rain-deck.mp4 | Azores rain deck | summer, rain, evening, sound
 clips/nyc-loft-night.mp4 | NYC loft night | winter, fall, night, sound
