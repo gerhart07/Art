@@ -8,7 +8,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&family=IBM+Plex+Sans+Condensed:wght@400;500;600&display=swap">
 <style>
 /* A tall fireplace for a TV in portrait. It plays the clips listed in clips.txt.
-   Remote: ◀ ▶ change the clip, OK starts the sound, hold OK for settings. */
+   Remote: ◀ ▶ change the scene, OK starts the sound, hold OK for settings.
+   Settings can keep one scene on screen, or let scenes rotate by season, holiday, weather and time of day. */
 :root {
   --wall: #000;
   --ink: #f3efe8;
@@ -74,8 +75,8 @@ body.idle, body.idle * { cursor: none !important; }
   <div id="hint">
     <h1>Fireplace</h1>
     <p>Press <kbd>OK</kbd> to start the crackle and full screen.</p>
-    <p><kbd>◀</kbd> <kbd>▶</kbd> change the clip</p>
-    <p>Hold <kbd>OK</kbd> for settings. Use the TV's own volume buttons for loudness.</p>
+    <p><kbd>◀</kbd> <kbd>▶</kbd> change the scene</p>
+    <p>Hold <kbd>OK</kbd> for settings, including keeping one scene on screen. Use the TV's own volume buttons for loudness.</p>
   </div>
   <div id="focus" tabindex="0" aria-label="Fireplace"></div>
   <div id="menu"></div>
@@ -85,7 +86,8 @@ body.idle, body.idle * { cursor: none !important; }
 (function () {
 'use strict';
 var DIMS = [{ name: 'full', a: 0 }, { name: 'softer', a: .25 }, { name: 'low', a: .45 }, { name: 'night', a: .65 }];
-var state = { clip: 0, crackle: true, vol: 'medium', music: false, dim: 0, rotate: 'none' };
+var state = { clip: 0, crackle: true, vol: 'medium', music: false, dim: 0, rotate: 'none', stay: '' };
+/* state.stay holds the file of the one scene to keep on screen; empty means scenes rotate on their own. */
 try { var s = JSON.parse(localStorage.getItem('fireplace-clips') || '{}'); for (var k in s) state[k] = s[k]; } catch (e) {}
 function save() { try { localStorage.setItem('fireplace-clips', JSON.stringify(state)); } catch (e) {} }
 
@@ -161,7 +163,9 @@ var vid = document.getElementById('va'), watchTimer = null, seamless = false;
 function playSafe(v) { try { var p = v.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
 function loadClip(i) {
   if (!CLIPS.length) return;
-  state.clip = (i + CLIPS.length) % CLIPS.length; save();
+  state.clip = (i + CLIPS.length) % CLIPS.length;
+  if (state.stay) state.stay = CLIPS[state.clip].src; /* stepping with ◀ ▶ while a scene is kept keeps the new one */
+  save();
   fading = false;
   vid.classList.remove('show');
   var src = CLIPS[state.clip].src; seamless = !/^https?:/i.test(src);
@@ -190,7 +194,8 @@ vid.addEventListener('error', function () {
   if (CLIPS.length > 1) setTimeout(function () { changeClip(1, true); }, 6000);
 });
 var ROTATE_MS = 10 * 60 * 1000, rotTimer = null;
-function rotateSoon(ms) { clearTimeout(rotTimer); rotTimer = setTimeout(function () { if (menuOpen) return rotateSoon(5000); if (CLIPS.length > 1) goTo(pickClip(state.clip)); rotateSoon(); }, ms || ROTATE_MS); }
+function staying() { return !!state.stay; }
+function rotateSoon(ms) { clearTimeout(rotTimer); if (staying()) return; rotTimer = setTimeout(function () { if (menuOpen) return rotateSoon(5000); if (staying()) return; if (CLIPS.length > 1) goTo(pickClip(state.clip)); rotateSoon(); }, ms || ROTATE_MS); }
 function goTo(i, quiet) {
   fadeEl.classList.remove('clear');
   setTimeout(function () { loadClip(i); if (!quiet) toast(CLIPS[state.clip].name); }, 1200);
@@ -199,6 +204,7 @@ function changeClip(d, quiet) {
   if (CLIPS.length < 2) { if (CLIPS.length) toast(CLIPS[state.clip].name, 'the only clip so far'); return; }
   goTo(state.clip + d, quiet);
   rotateSoon();
+  if (!quiet && staying()) setTimeout(function () { toast(CLIPS[state.clip].name, 'staying on this scene'); }, 1250);
 }
 
 /* ---------- Sound: a real recorded crackle, looped with a soft overlap ----------
@@ -302,7 +308,11 @@ function setRotate() { stage.className = state.rotate === 'left' ? 'turn-left' :
 function goArt() { closeMenu(); toast('Art wall'); setTimeout(function () { location.href = '../'; }, 300); }
 function menuItems() {
   var items = [
-    { t: 'Clip: ' + (CLIPS.length ? CLIPS[state.clip].name : 'none listed'), a: function () { changeClip(1); } },
+    { t: 'Scene: ' + (CLIPS.length ? CLIPS[state.clip].name : 'none listed'), a: function () { changeClip(1); } },
+    { t: staying() ? 'Scenes: stay on this one' : 'Scenes: rotate', a: function () {
+        if (staying()) { state.stay = ''; save(); rotateSoon(); toast('Scenes rotate', 'by season, weather and time of day'); }
+        else if (CLIPS.length) { state.stay = CLIPS[state.clip].src; save(); clearTimeout(rotTimer); toast('Staying on ' + CLIPS[state.clip].name); }
+      } },
     { t: 'Crackle: ' + (state.crackle ? state.vol : 'off'), a: function () {
         var order = ['soft', 'medium', 'loud'], k = state.crackle ? order.indexOf(state.vol) + 1 : 0;
         if (k >= order.length) state.crackle = false; else { state.crackle = true; state.vol = order[k]; }
@@ -414,6 +424,8 @@ document.addEventListener('mousemove', function () {
   idleTimer = setTimeout(function () { document.body.classList.add('idle'); }, 4000);
 });
 
+/* Nothing stays still on screen: the start card fades after a minute even if OK is never pressed. */
+setTimeout(function () { document.getElementById('hint').classList.add('gone'); }, 60000);
 setRotate();
 dimEl.style.opacity = DIMS[state.dim] ? DIMS[state.dim].a : 0;
 var wxReady = Promise.race([updateWeather(), new Promise(function (ok) { setTimeout(ok, 2500); })]);
@@ -421,9 +433,12 @@ setInterval(updateWeather, 30 * 60 * 1000);
 fetch('clips.txt?t=' + Date.now()).then(function (r) { return r.text(); }).then(function (t) {
   parseList(t);
   if (!CLIPS.length) { fadeEl.classList.add('clear'); toast('No clips listed yet', 'add one to clips.txt'); return; }
-  return wxReady.then(function () { loadClip(pickClip(-1)); rotateSoon(); });
+  var kept = -1;
+  if (state.stay) CLIPS.forEach(function (c, i) { if (c.src === state.stay) kept = i; });
+  if (state.stay && kept < 0) { state.stay = ''; save(); } /* the kept scene left the list, so go back to rotating */
+  return wxReady.then(function () { loadClip(kept >= 0 ? kept : pickClip(-1)); rotateSoon(); });
 }).catch(function () { fadeEl.classList.add('clear'); toast('Could not read clips.txt'); });
-window.__fire = { today: today, weather: function () { return wx; }, state: state, clips: function () { return CLIPS; }, crackle: function () { return !!crackleBuf; }, video: function () { return vid; }, start: start, changeClip: changeClip };
+window.__fire = { staying: staying, today: today, weather: function () { return wx; }, state: state, clips: function () { return CLIPS; }, crackle: function () { return !!crackleBuf; }, video: function () { return vid; }, start: start, changeClip: changeClip };
 })();
 </script>
 </body>
