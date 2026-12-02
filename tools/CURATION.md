@@ -33,7 +33,7 @@ Use sunrise and sunset only when the sun or its glow is at the horizon. The page
 ## Build and publish
 
 ```
-python3 tools/build-picks.py /mnt/project-files/tv-art-live/curation/pass-portrait.txt [later pass files] > picks.js
+python3 tools/build-picks.py /mnt/project-files/tv-art-live/curation/pass-portrait.txt /mnt/project-files/tv-art-live/curation/pass4.txt /mnt/project-files/tv-art-live/curation/pass5.txt [later pass files] > picks.js
   /mnt/project-files/tv-art-live/curation/pass2.txt \
   /mnt/project-files/tv-art-live/curation/pass-paint.txt > picks.js
 ```
