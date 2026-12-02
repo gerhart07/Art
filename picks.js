@@ -11,6 +11,9 @@
    6. Fits a category (land, water, sea, city, arch, abst, flora, paint) and is from a legal source (Wikimedia Commons free license, public domain, or museum open access).
    7. House rules: no portraits of a single sitter, no people as the main subject, no animals as the main subject, no dead-animal still life, no visible Japanese or other script text, no maps, no aircraft, trains or vehicles as the subject, nothing grim.
    8. Composed vertically. The original image must be portrait (height greater than width), as the photographer or painter framed it. Trimming a portrait original to 9:16 is fine; cropping a landscape original into portrait fails, however good the image. (Garrett's rule, Dec 2 2026.) Check the original pixel size; the picker shows WxH and takes minr=1.01 to list only portrait originals.
+   9. No people as a subject at all: no portraits of any kind, no groups, no children, no figures that draw the eye. (Garrett, Dec 2 2026.)
+   10. One per artist and per shoot: no two pictures in the whole pool by the same photographer or painter, and none from the same shoot or series. Record the artist for every pick. (Garrett, Dec 2 2026.)
+   11. Art, not just photos: keep paintings and other fine art (prints, watercolors, drawings in color) at about a quarter of the pool, all vertical originals, famous or museum-held.
    Entry: [Commons file title, category, tags, crop focus x %, crop focus y %]. */
 var PICKS = [
   ["Bunker under the Milky Way.jpg", "land", "night", 50, 50],
@@ -19,17 +22,12 @@ var PICKS = [
   ["Cataratas Victoria, Zambia-Zimbabue, 2018-07-27, DD 04.jpg", "land", "", 50, 50],
   ["Jomblang Cave - Indonesia 04.jpg", "land", "", 50, 50],
   ["Lipid Islands on Soap Bubble.jpg", "abst", "", 50, 50],
-  ["Dragonblood tree in Socotra 2.jpg", "land", "", 50, 50],
-  ["Мечеть Санкт-Петербурга. Майолика портала.jpg", "abst", "", 50, 50],
   ["Rime-ice-found-on-summit-cross.jpg", "land", "snow winter", 50, 50],
-  ["Santorin (GR), Ia, Vier Glocken -- 2017 -- 2720-6-2.jpg", "city", "summer", 50, 50],
   ["Lençóis Maranhenses 2018.jpg", "land", "summer", 50, 60],
   ["Portland Japanese Garden maple.jpg", "flora", "autumn", 50, 50],
   ["Abstract sandstone ravine (Unsplash).jpg", "abst", "", 50, 50],
   ["Atlanta, United States (Unsplash fIywSGHYLYM).jpg", "arch", "", 50, 50],
   ["Stuttgart - West - Johanneskirche im Feuersee zur blauen Stunde.jpg", "city", "evening", 50, 50],
-  ["Lüdinghausen, Burg Vischering -- 2014 -- 5492.jpg", "city", "evening", 50, 50],
-  ["Münster, Prinzipalmarkt, Arkaden -- 2021 -- 8931-3.jpg", "arch", "night", 50, 50],
   ["McWay Falls Big Sur May 2011 001.jpg", "sea", "spring", 50, 50],
   ["Partnachklamm rb.jpg", "land", "winter snow", 50, 50],
   ["Multicolored aurora borealis pillar over Brastad.jpg", "land", "night", 50, 50],
@@ -38,11 +36,29 @@ var PICKS = [
   ["008 Milky way aligned with the Matterhorn reflecting in Stellisee Photo by Giles Laurent.jpg", "land", "night summer", 50, 50],
   ["NGC 6302 Hubble 2009.full.jpg", "abst", "night", 50, 50],
   ["USA Antelope-Canyon.jpg", "abst", "", 50, 50],
-  ["Pihtsusköngäs canyon in winter.jpg", "land", "winter snow", 50, 50],
   ["Tower Bridge Lights.jpg", "city", "night", 50, 50],
   ["Ribeira da Janela (Madeira, Portugal), Ilheus da Rib -- 2025 -- 1582.jpg", "sea", "", 50, 50],
   ["Graz - Uhrenturm6.jpg", "city", "evening", 50, 50],
-  ["Van Gogh - Terrace of a Café at Night (Place du Forum) 1888.jpg", "paint", "night", 50, 50],
   ["Frederic Edwin Church - Niagara Falls, from the American Side - Google Art Project.jpg", "paint", "", 50, 50],
-  ["Johannes Vermeer - Gezicht op huizen in Delft, bekend als 'Het straatje' - Google Art Project.jpg", "paint", "", 45, 50]
+  ["Sunrise on the Matterhorn MET DT218107.jpg", "paint", "sunrise morning snow fog", 55, 50],
+  ["Jan Davidsz de Heem - Vase of Flowers - 1099 - Mauritshuis.jpg", "paint", "", 50, 50],
+  ["Two Arecaceae in the fields viewed through a hole in a tree stump in Laos at sunrise.jpg", "land", "sunrise morning", 50, 50],
+  ["Claude Monet - Rouen Cathedral in the evening (1894) - Pushkin Museum Ж-3312.jpg", "paint", "evening", 50, 50],
+  ["Hilma af Klint — The Ten Largest — Number 4 Youth.jpg", "paint", "", 50, 50],
+  ["Snow crystals 2b.png", "abst", "winter snow", 50, 45],
+  ["Winter-Regnitz-Baum-PC310023-PSD.jpg", "flora", "winter snow", 55, 50],
+  ["New Brighton Pier during the sunset, Christchurch, New Zealand.jpg", "sea", "sunset evening", 50, 50],
+  ["London MMB »1E6 Lightning.jpg", "city", "night storm", 55, 50],
+  ["Falaises côtières stratifiées - Crique Millefeuille.jpg", "sea", "", 55, 50],
+  ["Ostankino Tower.jpg", "city", "evening", 50, 50],
+  ["St Nikolaus Mittelberg South Tyrol Rainbow.jpg", "land", "rain", 47, 50],
+  ["Serra da Mantiqueira - Acauã Cabral (08).jpg", "land", "fog", 52, 50],
+  ["Bouquet of Flowers MET DT245117.jpg", "paint", "", 50, 50],
+  ["St Albans Choir 2, Hertfordshire, UK - Diliff.jpg", "arch", "", 50, 50],
+  ["Black sea, black fog, sun&ice, polar sea.jpg", "sea", "fog winter", 50, 50],
+  ["Benasque - Aigualluts - Árbol muerto 01.jpg", "flora", "bw", 58, 50],
+  ["Aussichtsturm Bistumshöhe, 1901201452, ako-2.jpg", "arch", "", 50, 50],
+  ["Jacob van Ruisdael - A Landscape with a Waterfall and a Castle on a Hill (National Gallery, London).jpg", "paint", "storm", 44, 50],
+  ["Blau und Gelb 004 2024 09 08.jpg", "abst", "", 50, 50],
+  ["Herfst in Historisch park Heremastate 01.jpg", "flora", "autumn fog morning", 50, 50]
 ];
