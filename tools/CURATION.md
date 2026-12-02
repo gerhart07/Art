@@ -5,7 +5,7 @@ Working files live outside the repo, in the project folder `/mnt/project-files/t
 
 ## The bar
 
-`curation/bar.md` holds the 7-point bar. The build script copies it to the top of `picks.js`.
+`curation/bar.md` holds the 8-point bar (point 8: portrait originals only, Garrett's rule from Dec 2 2026). The build script copies it to the top of `picks.js`.
 
 ## Files in the curation folder
 
@@ -33,7 +33,7 @@ Use sunrise and sunset only when the sun or its glow is at the horizon. The page
 ## Build and publish
 
 ```
-python3 tools/build-picks.py /mnt/project-files/tv-art-live/curation/pass.txt \
+python3 tools/build-picks.py /mnt/project-files/tv-art-live/curation/pass-portrait.txt [later pass files] > picks.js
   /mnt/project-files/tv-art-live/curation/pass2.txt \
   /mnt/project-files/tv-art-live/curation/pass-paint.txt > picks.js
 ```
