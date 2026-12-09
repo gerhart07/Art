@@ -87,5 +87,11 @@ var PICKS = [
   ["Polished slice of petrified wood.jpg", "abst", "", 57, 50],
   ["Der Grindelwaldgletscher, 1912 - Ferdinand Hodler (Kunsthaus Zürich).jpg", "paint", "", 50, 50],
   ["Niagarablue.jpg", "water", "", 45, 50],
-  ["2015 Winobluszcz trójklapowy 02.jpg", "flora", "autumn", 50, 50]
+  ["2015 Winobluszcz trójklapowy 02.jpg", "flora", "autumn", 50, 50],
+  ["Catedral de la Almudena - 130826 211731.jpg", "city", "night", 55, 50],
+  ["Rotonde Villette interieur.jpg", "arch", "", 52, 50],
+  ["Minoh Falls Minoh Osaka pref Japan01s5.jpg", "water", "autumn", 52, 50],
+  ["Louis Comfort Tiffany - Autumn Landscape - Google Art Project.jpg", "paint", "autumn", 50, 50],
+  ["Glacier - Challenger Island.jpg", "water", "", 50, 50],
+  ["Узбекистан, Коканд, дворец Худояр-хана, детали (3).jpg", "arch", "", 50, 50]
 ];
