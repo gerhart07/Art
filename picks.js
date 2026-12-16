@@ -93,5 +93,20 @@ var PICKS = [
   ["Minoh Falls Minoh Osaka pref Japan01s5.jpg", "water", "autumn", 52, 50],
   ["Louis Comfort Tiffany - Autumn Landscape - Google Art Project.jpg", "paint", "autumn", 50, 50],
   ["Glacier - Challenger Island.jpg", "water", "", 50, 50],
-  ["Узбекистан, Коканд, дворец Худояр-хана, детали (3).jpg", "arch", "", 50, 50]
+  ["Узбекистан, Коканд, дворец Худояр-хана, детали (3).jpg", "arch", "", 50, 50],
+  ["Caspar David Friedrich - Felsenlandschaft im Elbsandsteingebirge (1822-23).jpg", "paint", "fog", 52, 50],
+  ["Lake Oeschinen (Unsplash).jpg", "water", "snow fog", 50, 50],
+  ["Lightning Ground Storm (Unsplash).jpg", "land", "storm night", 45, 50],
+  ["Starry sky foggy night (Unsplash).jpg", "land", "night fog", 52, 50],
+  ["Peder Balke, Træ i vinterskov, DEP667, Statens Museum for Kunst.jpg", "paint", "snow winter fog", 46, 50],
+  ["Провожая закат.Приморский край. Хасанский район.jpg", "sea", "sunset evening", 50, 50],
+  ["Monsanto streets at night, Aldeia de Monsanto, Portugal julesvernex2-8.jpg", "city", "night", 52, 50],
+  ["Oliver Cole 2017-04-07 (Unsplash).jpg", "sea", "", 50, 50],
+  ["Waterfall behind mist (Unsplash).jpg", "water", "fog", 62, 50],
+  ["One World Trade Center at blue hour, New York City.jpg", "city", "evening", 50, 50],
+  ["Zeeuwsche kerktoren, Mondriaan, 1911.jpg", "paint", "", 50, 50],
+  ["Waterdrops White Hibiscus Inakanahalli Coorg Jun24 A7CR 01657.jpg", "flora", "rain", 52, 50],
+  ["Waterfall among ivy (Unsplash).jpg", "water", "", 47, 50],
+  ["Rio de le do Torre a Venezia.jpg", "city", "evening", 45, 50],
+  ["Beauty in the Details (Unsplash).jpg", "abst", "", 50, 50]
 ];
