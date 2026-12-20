@@ -240,11 +240,11 @@ function initAudio() {
   setSound();
 }
 function levelFor(buf) {
-  /* Brings any recording to the same quiet, steady loudness (about -24 dB), so swapping files does not jump the volume. */
+  /* Brings any recording to the same quiet, steady loudness (about -30 dB RMS, close to the scenes that carry their own sound), so swapping files does not jump the volume. */
   var d = buf.getChannelData(0), e = 0, n = 0;
   for (var i = 0; i < d.length; i += 4) { e += d[i] * d[i]; n++; }
   var rms = Math.sqrt(e / Math.max(n, 1)) || .01;
-  return Math.max(.2, Math.min(10, .063 / rms));
+  return Math.max(.1, Math.min(10, .03 / rms));
 }
 function schedule() {
   if (!crackleBuf) return;
