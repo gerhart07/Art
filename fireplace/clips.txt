@@ -14,7 +14,6 @@
 # A clip with no tags fits any day.
 # Lines that start with # are notes and are skipped.
 
-clips/cat-by-the-stove.mp4 | Cat by the stove | winter, snow, evening, night
 clips/christmas-living-room.mp4 | Christmas living room | christmas, winter, snow, evening, sound
 clips/azores-rain-deck.mp4 | Azores rain deck | summer, rain, evening, sound
 clips/nyc-loft-night.mp4 | NYC loft night | winter, fall, night, sound
