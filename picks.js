@@ -108,5 +108,20 @@ var PICKS = [
   ["Waterdrops White Hibiscus Inakanahalli Coorg Jun24 A7CR 01657.jpg", "flora", "rain", 52, 50],
   ["Waterfall among ivy (Unsplash).jpg", "water", "", 47, 50],
   ["Rio de le do Torre a Venezia.jpg", "city", "evening", 45, 50],
-  ["Beauty in the Details (Unsplash).jpg", "abst", "", 50, 50]
+  ["Beauty in the Details (Unsplash).jpg", "abst", "", 50, 50],
+  ["Two Poplars in the Alpilles near Saint-Rémy, by Vincent Van Gogh, Cleveland Museum of Art, 1958.32.jpg", "paint", "autumn", 45, 50],
+  ["Ancient Mosque Dome interior - Shah Jahan Mosque.jpg", "arch", "", 50, 50],
+  ["Spiral-Staircase-Roma.jpg", "arch", "", 52, 50],
+  ["Rainbow over a waterfall (Unsplash).jpg", "water", "", 52, 50],
+  ["Spouthead Gill Waterfall Wasdale Lake District 2025 03.jpg", "water", "fog", 50, 50],
+  ["Portugal, Lisbon, Gulbenkian Museum, Iznik Tile Panel (52593873131).jpg", "paint", "", 50, 50],
+  ["Mountains by lake Tovel (Unsplash).jpg", "water", "evening", 50, 50],
+  ["Sunrise In Bull Island Dublin Ireland Seascape Photography (234243041).jpeg", "sea", "sunrise morning", 52, 50],
+  ["Frozen Lakes (Unsplash).jpg", "abst", "winter", 55, 50],
+  ["Anton Alexandru 2016 (Unsplash).jpg", "abst", "", 45, 50],
+  ["Dark purple flower (Unsplash).jpg", "flora", "", 50, 50],
+  ["Yellow leaf on red (Unsplash).jpg", "flora", "autumn", 50, 50],
+  ["Francisco Iturrino - Garden - Google Art Project.jpg", "paint", "summer", 45, 50],
+  ["Santiago Rusiñol - Gardens of the Generalife - Google Art Project (8AF4AAxKEZmchg).jpg", "paint", "", 48, 50],
+  ["Cell door detail.jpg", "abst", "", 50, 50]
 ];
