@@ -237,7 +237,7 @@ setInterval(pump, 500);
 /* If the picture ever stops moving while it should be playing, nudge it on, and reload the scene if that fails. */
 var stallT = -1, stallN = 0, stallFixes = 0;
 setInterval(function () {
-  if (!vid.src || vid.paused && vid.readyState < 2 && !vid.currentTime) { stallN = 0; return; }
+  if (!vid.src || vid.readyState < 1 || (vid.paused && !started && !vid.currentTime)) { stallN = 0; return; }
   var t = vid.currentTime;
   if (t !== stallT) { stallT = t; stallN = 0; return; }
   if (++stallN < 3) return;
