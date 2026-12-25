@@ -234,6 +234,19 @@ function pump() {
   }
 }
 setInterval(pump, 500);
+/* If the picture ever stops moving while it should be playing, nudge it on, and reload the scene if that fails. */
+var stallT = -1, stallN = 0, stallFixes = 0;
+setInterval(function () {
+  if (!vid.src || vid.paused && vid.readyState < 2 && !vid.currentTime) { stallN = 0; return; }
+  var t = vid.currentTime;
+  if (t !== stallT) { stallT = t; stallN = 0; return; }
+  if (++stallN < 3) return;
+  stallFixes++; stallN = 0;
+  if (stallFixes % 3 === 0) { loadClip(state.clip); return; }
+  if (how === 'gapless') pump();
+  try { var b = vid.buffered; for (var i = 0; i < b.length; i++) if (b.end(i) > t + .3) { vid.currentTime = Math.max(t + .05, b.start(i)); break; } } catch (e) {}
+  playSafe(vid);
+}, 1000);
 function report(what) {
   /* Shows why a clip will not play, on screen, so it can be read off the TV. */
   var e = vid.error, codes = { 1: 'stopped', 2: 'network', 3: 'decode', 4: 'format not supported' };
@@ -560,7 +573,9 @@ fetch('../clips.txt?t=' + Date.now()).then(function (r) { return r.text(); }).th
   if (!DEBUG) return;
   el.classList.add('on');
   var lastWall = 0, lastMedia = -1, lastPres = -1, seams = 0, seamWorst = 0, seamLast = [], worst = 0, slow = 0, dropped = 0, frames = 0, t0 = 0;
+  var statTok = -1;
   function onFrame(now, m) {
+    if (statTok !== loadTok) { statTok = loadTok; lastWall = 0; lastMedia = -1; lastPres = -1; seams = 0; seamWorst = 0; seamLast = []; worst = 0; slow = 0; dropped = 0; frames = 0; }
     if (lastWall) {
       var dt = now - lastWall, seam = OLD || how !== 'gapless' ? m.mediaTime < lastMedia - 1 : Math.floor(m.mediaTime / PERIOD) !== Math.floor(lastMedia / PERIOD);
       frames++; if (dt > worst) worst = dt; if (dt > 100) slow++;
@@ -573,14 +588,14 @@ fetch('../clips.txt?t=' + Date.now()).then(function (r) { return r.text(); }).th
   if (vid.requestVideoFrameCallback) vid.requestVideoFrameCallback(onFrame);
   vid.addEventListener('emptied', function () { lastWall = 0; lastMedia = -1; lastPres = -1; seams = 0; seamWorst = 0; seamLast = []; worst = 0; slow = 0; dropped = 0; frames = 0; });
   /* ?tour=1 visits every scene, waits for three loop points on each, and lists the results. */
-  var TOUR = /[?&]tour=1/.test(location.search), done = [], tourAt = -1, worstDrift = 0;
+  var TOUR = /[?&]tour=1/.test(location.search), done = [], doneTok = -1, worstDrift = 0;
   setInterval(function () {
     if (!TOUR || !CLIPS.length || done.length >= CLIPS.length) return;
     var d = clipDrift(); if (d !== null && Math.abs(d) > worstDrift) worstDrift = Math.abs(d);
-    if (tourAt < 0) tourAt = state.clip;
-    if (seams >= 3 && state.clip === tourAt) {
+    if (seams >= 3 && statTok === loadTok && doneTok !== loadTok) {
+      doneTok = loadTok;
       done.push(CLIPS[state.clip].name + ': ' + how + ', loop points ' + seamLast.join('/') + ' ms, worst anywhere ' + Math.round(worst) + ' ms, skipped ' + dropped + (clipSrc ? ', sound ' + Math.round(worstDrift * 1000) + ' ms off at most' : ', no sound running'));
-      worstDrift = 0; tourAt = (state.clip + 1) % CLIPS.length;
+      worstDrift = 0;
       if (done.length < CLIPS.length) goTo(state.clip + 1, true);
     }
   }, 250);
@@ -588,7 +603,7 @@ fetch('../clips.txt?t=' + Date.now()).then(function (r) { return r.text(); }).th
     var d = clipDrift(), b = vid.buffered, buf = b.length ? (b.end(b.length - 1) - b.start(0)).toFixed(1) + ' s' : 'none';
     el.textContent = 'Player: ' + (OLD ? 'old (plain loop)' : how) + (vid.requestVideoFrameCallback ? '' : ' · frame timing not available here') +
       '\nLoop points passed: ' + seams + ' · longest wait at a loop point: ' + Math.round(seamWorst) + ' ms · last: ' + seamLast.join(', ') +
-      '\nFrames shown: ' + frames + ' · longest wait anywhere: ' + Math.round(worst) + ' ms · waits over 100 ms: ' + slow + ' · frames skipped: ' + dropped +
+      '\nStall recoveries: ' + stallFixes + ' · frames shown: ' + frames + ' · longest wait anywhere: ' + Math.round(worst) + ' ms · waits over 100 ms: ' + slow + ' · frames skipped: ' + dropped +
       '\nSound: ' + (clipSrc ? 'gapless loop, ' + (d === null ? '?' : Math.round(d * 1000)) + ' ms from the picture' : vid.muted ? 'off' : 'from the video file') + ' · held: ' + buf + ' · time ' + vid.currentTime.toFixed(1) + ' s' + (TOUR ? '\nTour ' + done.length + ' of ' + CLIPS.length + (done.length ? ':\n' + done.join('\n') : '') : '');
   }, 1000);
 })();
