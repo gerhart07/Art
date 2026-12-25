@@ -34,6 +34,7 @@ body.idle, body.idle * { cursor: none !important; }
 #stage video.clip { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.6s linear; background: #000; }
 #stage video.clip.show { opacity: 1; }
 #stage video.clip.cut { transition: none; }
+#stage video.clip.side { left: 50%; top: 50%; transform: translate(-50%,-50%) rotate(-90deg); }
 #still { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .6s ease; z-index: 0; }
 #still.on { opacity: 1; }
 #va { z-index: 2; } #vb { z-index: 1; }
@@ -181,7 +182,9 @@ function playSafe(v) { try { var p = v.play(); if (p && p.catch) p.catch(functio
    The sound (loops/NAME.wav) repeats in the browser's audio engine, which has no gap. The scene's photo shows at once, so the screen is never black,
    and anything that fails is named on screen. */
 var DEBUG = /[?&]debug=1/.test(location.search), FORCE = (/[?&]mode=(old|two|plain)/.exec(location.search) || [])[1] || '', OLD = FORCE === 'old';
-var LOOPS = '../loops/', PERIOD = 179 / 24, MIME = 'video/mp4; codecs="avc1.4D4033"';
+var LOOPS = '../loops/', LIGHT = '../light/', PERIOD = 179 / 24, MIME = 'video/mp4; codecs="avc1.640028"';
+/* Light files: the picture is stored on its side (1920 wide, 1080 tall), the shape a TV's video chip handles in hardware, and turned upright on screen. */
+function lightSrc(src) { var n = loopName(src); return n && !OLD ? LIGHT + n + '.mp4' : up(src); }
 var canMSE = false; try { canMSE = !!(window.MediaSource && MediaSource.isTypeSupported && MediaSource.isTypeSupported(MIME)); } catch (e) {}
 var broken = {
   gapless: FORCE ? 'the test link asked for ' + FORCE : !window.MediaSource ? 'this TV browser has no MediaSource' : !canMSE ? 'this TV browser says it cannot feed this video' : '',
@@ -195,7 +198,21 @@ try { var lastStill = localStorage.getItem('fireplace-test-still'); if (lastStil
 window.onerror = function (msg, src, line) { toastLong('Page error', String(msg).slice(0, 90) + (line ? ' · line ' + line : ''), 12000); };
 function loopName(src) { var m = /^clips\/([^\/]+)\.mp4$/i.exec(src); return m ? m[1] : null; }
 function other(v) { return v === VA ? VB : VA; }
-function setMode(m) { how = m; modeEl.textContent = 'Test page · ' + (NAMES[m] || m); }
+function setMode(m) { how = m; drawMode(); }
+var waits = 0, loopsSeen = 0, lastPh = -1, base = { d: 0, t: 0 }, stallBase = 0;
+function quality(v) { try { var q = v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : null; if (q) return { d: q.droppedVideoFrames, t: q.totalVideoFrames }; return { d: v.webkitDroppedFrameCount || 0, t: v.webkitDecodedFrameCount || 0 }; } catch (e) { return { d: 0, t: 0 }; } }
+function frameCounts() { var a = quality(VA), b = quality(VB); return { d: a.d + b.d - base.d, t: a.t + b.t - base.t }; }
+function drawMode() {
+  var q = frameCounts();
+  modeEl.textContent = 'Test · ' + (NAMES[how] || how) + ' · loop points ' + loopsSeen + ' · dropped ' + Math.max(0, q.d) + ' of ' + Math.max(0, q.t) + ' frames · stalls ' + (waits + stallFixes - stallBase);
+}
+[VA, VB].forEach(function (v) { v.addEventListener('waiting', function () { if (v === vid && vid.currentTime > .5) waits++; }); });
+setInterval(function () {
+  var ph = vid.currentTime % PERIOD;
+  if (lastPh >= 0 && ph + 1 < lastPh) loopsSeen++;
+  lastPh = vid.readyState >= 2 ? ph : -1;
+  drawMode();
+}, 250);
 function resetPlayers() {
   [VA, VB].forEach(function (v) { v.classList.remove('show'); v.classList.remove('cut'); try { v.pause(); } catch (e) {} v.loop = false; });
   try { VB.removeAttribute('src'); VB.load(); } catch (e) {}
@@ -209,6 +226,7 @@ function loadClip(i) {
   fading = false;
   var tok = ++loadTok, src = CLIPS[state.clip].src, name = loopName(src);
   dropClipAudio(); stopMSE(); stopTwo(); resetPlayers();
+  waits = 0; loopsSeen = 0; lastPh = -1; stallBase = stallFixes;
   if (name) { stillEl.src = LOOPS + name + '.jpg'; stillEl.classList.add('on'); fadeEl.classList.add('clear'); try { localStorage.setItem('fireplace-test-still', name); } catch (e) {} } else stillEl.classList.remove('on');
   if (name && !OLD) fetch(LOOPS + name + '.wav').then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b2) {
     if (tok !== loadTok) return; clipBytes = b2; clipBuf = null; decodeClip(tok);
@@ -240,7 +258,7 @@ function watchFor(mode, tok, src, name, wait) {
 function gaplessClip(name, src, tok) {
   setMode('gapless'); seamless = true;
   watchFor('gapless', tok, src, name, 20000);
-  fetch(LOOPS + name + '.mp4').then(function (r) { if (!r.ok) throw new Error('loop file answered ' + r.status); return r.arrayBuffer(); }).then(function (buf) {
+  fetch(LIGHT + name + '-1.mp4').then(function (r) { if (!r.ok) throw new Error('loop file answered ' + r.status); return r.arrayBuffer(); }).then(function (buf) {
     if (tok !== loadTok) return; startMSE(buf, tok, name, src);
   }).catch(function (e) { failMode('gapless', 'the loop file did not load' + (e && e.message ? ' (' + e.message + ')' : ''), tok, src, name); });
 }
@@ -277,11 +295,11 @@ function pump() {
 }
 setInterval(pump, 500);
 
-/* 2. Two players taking turns, on the scene's regular file (three loops long) */
+/* 2. Two players taking turns, on the scene's 30-second light file (four loops long) */
 function stopTwo() { clearInterval(twoTimer); twoTimer = null; VA._go = VB._go = false; }
 function twoClip(src, name, tok) {
   setMode('two'); seamless = true;
-  var url = up(src);
+  var url = lightSrc(src);
   VA.src = url; VB.src = url; VB.preload = 'auto';
   try { VA.load(); VB.load(); } catch (e) {}
   vid = VA; playSafe(VA);
@@ -316,7 +334,7 @@ function twoTick(tok, src, name) {
 /* 3. Plain player, the live page's way */
 function plainClip(src, tok) {
   setMode('plain');
-  src = up(src); seamless = !/^https?:/i.test(src);
+  src = lightSrc(src); seamless = !/^https?:/i.test(src);
   vid = VA; VA.loop = seamless; VA.src = src; clipSound(); VA.load(); playSafe(VA);
   watchTimer = setTimeout(function () { if (tok === loadTok && (vid.readyState < 3 || vid.paused)) report('still loading'); }, 12000);
 }
@@ -345,6 +363,8 @@ function report(what) {
     if (v !== vid) return;
     clearTimeout(watchTimer); clearTimeout(modeTimer);
     v.classList.add('show'); fadeEl.classList.add('clear'); dipEl.classList.remove('on'); clipSound();
+    /* Nothing stays drawn over the moving picture: the fade and the dip layers leave once the scene is showing. */
+    setTimeout(function () { if (fadeEl.classList.contains('clear')) fadeEl.style.display = 'none'; dipEl.style.display = 'none'; }, 1000);
   });
   v.addEventListener('error', function () {
     if (!CLIPS.length || (v !== vid && how !== 'two')) return;
@@ -368,6 +388,7 @@ var ROTATE_MS = 10 * 60 * 1000, rotTimer = null;
 function staying() { return !!state.stay; }
 function rotateSoon(ms) { clearTimeout(rotTimer); if (staying()) return; rotTimer = setTimeout(function () { if (menuOpen) return rotateSoon(5000); if (staying()) return; if (CLIPS.length > 1) goTo(pickClip(state.clip)); rotateSoon(); }, ms || ROTATE_MS); }
 function goTo(i, quiet) {
+  fadeEl.style.display = ''; void fadeEl.offsetWidth;
   fadeEl.classList.remove('clear');
   setTimeout(function () { loadClip(i); if (!quiet) toast(CLIPS[state.clip].name); }, 1200);
 }
@@ -523,13 +544,20 @@ function start() {
   started = true;
   focusLayer();
   document.getElementById('hint').classList.add('gone');
+  setTimeout(function () { document.getElementById('hint').style.display = 'none'; }, 1200);
   fullScreen(); keepAwake(); initAudio(); clipSound(); centerScroll(); playSafe(vid);
 }
 
 /* ---------- Settings card: hold OK ---------- */
 var menuEl = document.getElementById('menu'), menuOpen = false, menuSel = 0, menuTimer = null;
 var ROT_NAMES = { none: 'upright', left: 'turned left', right: 'turned right' };
-function setRotate() { stage.className = state.rotate === 'left' ? 'turn-left' : state.rotate === 'right' ? 'turn-right' : ''; }
+function setRotate() { stage.className = state.rotate === 'left' ? 'turn-left' : state.rotate === 'right' ? 'turn-right' : ''; fitVideo(); }
+function fitVideo() {
+  /* The sideways video gets a box as wide as the screen is tall, then turns upright to fill it. */
+  var w = stage.clientWidth, h = stage.clientHeight;
+  [VA, VB].forEach(function (v) { if (OLD) { v.classList.remove('side'); v.style.width = v.style.height = ''; return; } v.classList.add('side'); v.style.width = h + 'px'; v.style.height = w + 'px'; });
+}
+window.addEventListener('resize', fitVideo);
 function goArt() { closeMenu(); toast('Art wall'); setTimeout(function () { location.href = '../../'; }, 300); }
 function menuItems() {
   var items = [
@@ -546,7 +574,7 @@ function menuItems() {
   ];
   if (MUSIC) items.push({ t: 'Music: ' + (state.music ? 'on' : 'off'), a: function () { state.music = !state.music; save(); setSound(); } });
   items.push(
-    { t: 'Brightness: ' + DIMS[state.dim].name, a: function () { state.dim = (state.dim + 1) % DIMS.length; save(); dimEl.style.opacity = DIMS[state.dim].a; } },
+    { t: 'Brightness: ' + DIMS[state.dim].name, a: function () { state.dim = (state.dim + 1) % DIMS.length; save(); dimEl.style.display = state.dim ? '' : 'none'; dimEl.style.opacity = DIMS[state.dim].a; } },
     { t: paused ? 'Sound: paused' : 'Sound: on', a: function () { paused = !paused; clipSound(); } },
     { t: 'Picture: ' + ROT_NAMES[state.rotate || 'none'], a: function () { state.rotate = state.rotate === 'none' ? 'left' : state.rotate === 'left' ? 'right' : 'none'; save(); setRotate(); } },
     { t: 'Go to the art wall', a: goArt },
@@ -651,8 +679,9 @@ document.addEventListener('mousemove', function () {
 
 /* Nothing stays still on screen: the start card fades after a minute even if OK is never pressed. */
 setTimeout(function () { document.getElementById('hint').classList.add('gone'); }, 60000);
-setRotate();
+setRotate(); fitVideo();
 dimEl.style.opacity = DIMS[state.dim] ? DIMS[state.dim].a : 0;
+dimEl.style.display = state.dim ? '' : 'none';
 var wxReady = Promise.race([updateWeather(), new Promise(function (ok) { setTimeout(ok, 2500); })]);
 setInterval(updateWeather, 30 * 60 * 1000);
 fetch('../clips.txt?t=' + Date.now()).then(function (r) { return r.text(); }).then(function (t) {
