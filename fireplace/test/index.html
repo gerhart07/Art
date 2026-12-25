@@ -33,7 +33,12 @@ body.idle, body.idle * { cursor: none !important; }
 #stage.turn-right { width: 100vh; height: 100vw; transform: translate(-50%,-50%) rotate(90deg); }
 #stage video.clip { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.6s linear; background: #000; }
 #stage video.clip.show { opacity: 1; }
-#dip, #dim, #fade { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; background: #000; }
+#stage video.clip.cut { transition: none; }
+#still { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .6s ease; z-index: 0; }
+#still.on { opacity: 1; }
+#va { z-index: 2; } #vb { z-index: 1; }
+#modeline { position: absolute; right: 2%; bottom: 1.2%; z-index: 9; font: 500 clamp(11px,1.5vmin,20px)/1.2 var(--label); color: rgba(255,255,255,.55); text-shadow: 0 1px 4px #000; pointer-events: none; }
+#dip, #dim, #fade { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; background: #000; z-index: 3; }
 #dip { opacity: 0; transition: opacity .8s ease; }
 #dip.on { opacity: .55; }
 #dim { opacity: 0; transition: opacity 1.2s ease; }
@@ -70,7 +75,10 @@ body.idle, body.idle * { cursor: none !important; }
 <body>
 <div id="space"></div>
 <div id="stage">
+  <img id="still" alt="">
   <video class="clip" id="va" muted playsinline preload="auto"></video>
+  <video class="clip" id="vb" muted playsinline preload="auto"></video>
+  <div id="modeline"></div>
   <div id="dip"></div>
   <div id="dim"></div>
   <div id="fade"></div>
@@ -163,67 +171,97 @@ function updateWeather() {
 /* ---------- Video: one player. TVs often have a single video decoder, so only one clip loads at a time.
    Clips in the clips folder are made to loop seamlessly, so they just repeat. A clip linked from elsewhere
    dips softly toward dark at its end and starts over, to hide the jump. ---------- */
-var vid = document.getElementById('va'), watchTimer = null, seamless = false;
+var VA = document.getElementById('va'), VB = document.getElementById('vb'), stillEl = document.getElementById('still'), modeEl = document.getElementById('modeline');
+var vid = VA, watchTimer = null, seamless = false;
 function playSafe(v) { try { var p = v.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
-/* Gapless looping. A video's own loop jumps back to the start, and most players stop for a moment there.
-   Each scene has a one-loop picture file (loops/NAME.mp4, 179 frames) and its sound (loops/NAME.wav).
-   The picture is fed to the player again and again, end to end, so it never jumps back; the sound loops in the
-   browser's audio engine, which repeats a sound with no gap at all. Any problem falls back to the plain file. */
-var DEBUG = /[?&]debug=1/.test(location.search), OLD = /[?&]mode=old/.test(location.search);
+/* How a scene repeats without a pause. The live page lets the video jump back to its start, and most players stop for a moment there.
+   1. Smooth player: each scene's one-loop picture (loops/NAME.mp4) is fed to the player end to end, so it never jumps back.
+   2. If this TV can't do that: two players take turns, and the waiting one starts just before the other reaches its end.
+   3. If that fails too: the plain player, the live page's way.
+   The sound (loops/NAME.wav) repeats in the browser's audio engine, which has no gap. The scene's photo shows at once, so the screen is never black,
+   and anything that fails is named on screen. */
+var DEBUG = /[?&]debug=1/.test(location.search), FORCE = (/[?&]mode=(old|two|plain)/.exec(location.search) || [])[1] || '', OLD = FORCE === 'old';
 var LOOPS = '../loops/', PERIOD = 179 / 24, MIME = 'video/mp4; codecs="avc1.4D4033"';
-var canMSE = !OLD && !!(window.MediaSource && MediaSource.isTypeSupported && MediaSource.isTypeSupported(MIME));
-var loadTok = 0, ms = null, sb = null, seg = null, nextN = 0, msURL = null, how = '';
+var canMSE = false; try { canMSE = !!(window.MediaSource && MediaSource.isTypeSupported && MediaSource.isTypeSupported(MIME)); } catch (e) {}
+var broken = {
+  gapless: FORCE ? 'the test link asked for ' + FORCE : !window.MediaSource ? 'this TV browser has no MediaSource' : !canMSE ? 'this TV browser says it cannot feed this video' : '',
+  two: FORCE === 'plain' || OLD ? 'the test link asked for ' + FORCE : ''
+};
+var NAMES = { gapless: 'smooth player', two: 'two players', plain: 'plain player' };
+var loadTok = 0, ms = null, sb = null, seg = null, nextN = 0, msURL = null, how = '', modeTimer = null, twoTimer = null, lead = .3;
+function toastLong(msg, sub, ms2) { toast(msg, sub); clearTimeout(toastTimer); toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, ms2 || 7000); }
+window.onerror = function (msg, src, line) { toastLong('Page error', String(msg).slice(0, 90) + (line ? ' · line ' + line : ''), 12000); };
 function loopName(src) { var m = /^clips\/([^\/]+)\.mp4$/i.exec(src); return m ? m[1] : null; }
+function other(v) { return v === VA ? VB : VA; }
+function setMode(m) { how = m; modeEl.textContent = 'Test page · ' + (NAMES[m] || m); }
+function resetPlayers() {
+  [VA, VB].forEach(function (v) { v.classList.remove('show'); v.classList.remove('cut'); try { v.pause(); } catch (e) {} v.loop = false; });
+  try { VB.removeAttribute('src'); VB.load(); } catch (e) {}
+  VA.style.zIndex = 2; VB.style.zIndex = 1; vid = VA;
+}
 function loadClip(i) {
   if (!CLIPS.length) return;
   state.clip = (i + CLIPS.length) % CLIPS.length;
   if (state.stay) state.stay = CLIPS[state.clip].src; /* stepping with ◀ ▶ while a scene is kept keeps the new one */
   save();
   fading = false;
-  vid.classList.remove('show');
-  var tok = ++loadTok, src = CLIPS[state.clip].src, name = OLD ? null : loopName(src);
-  dropClipAudio(); stopMSE();
-  clearTimeout(watchTimer);
-  watchTimer = setTimeout(function () { if (tok === loadTok && (vid.readyState < 3 || vid.paused)) report('still loading'); }, 12000);
-  if (!name) return plainClip(src);
-  fetch(LOOPS + name + '.mp4').then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (buf) {
-    if (tok !== loadTok) return;
-    if (canMSE) startMSE(buf, tok, name); else { how = 'loop file'; seamless = true; vid.loop = true; vid.src = LOOPS + name + '.mp4'; vid.load(); playSafe(vid); }
-    fetch(LOOPS + name + '.wav').then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) {
-      if (tok !== loadTok) return; clipBytes = b; clipBuf = null; decodeClip(tok);
-    }).catch(function () {});
-  }).catch(function () { if (tok === loadTok) plainClip(src); });
+  var tok = ++loadTok, src = CLIPS[state.clip].src, name = loopName(src);
+  dropClipAudio(); stopMSE(); stopTwo(); resetPlayers();
+  if (name) { stillEl.src = LOOPS + name + '.jpg'; stillEl.classList.add('on'); fadeEl.classList.add('clear'); } else stillEl.classList.remove('on');
+  if (name && !OLD) fetch(LOOPS + name + '.wav').then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b2) {
+    if (tok !== loadTok) return; clipBytes = b2; clipBuf = null; decodeClip(tok);
+  }).catch(function () {});
+  startMode(tok, src, name);
 }
-function plainClip(src) {
-  /* The live page's way: the file plays and repeats on its own. */
-  how = 'plain file'; clipBytes = null;
-  src = up(src); seamless = !/^https?:/i.test(src);
-  vid.loop = seamless; vid.src = src; clipSound(); vid.load(); playSafe(vid);
+function startMode(tok, src, name) {
+  clearTimeout(watchTimer); clearTimeout(modeTimer);
+  if (!name || OLD) return plainClip(src, tok);
+  if (!broken.gapless) return gaplessClip(name, src, tok);
+  if (!broken.two) return twoClip(src, name, tok);
+  plainClip(src, tok);
+}
+function failMode(mode, why, tok, src, name) {
+  if (tok !== loadTok || broken[mode]) return;
+  broken[mode] = why;
+  var next = mode === 'gapless' && !broken.two ? 'two players' : 'the plain player';
+  toastLong((mode === 'gapless' ? 'Smooth player' : 'Two players') + ' did not work here', why + ' · now using ' + next, 9000);
+  stopMSE(); stopTwo(); resetPlayers();
+  startMode(tok, src, name);
+}
+function playingNow() { return vid.readyState >= 2 && !vid.paused && vid.currentTime > .05; }
+function watchFor(mode, tok, src, name, wait) {
+  clearTimeout(modeTimer);
+  modeTimer = setTimeout(function () { if (tok === loadTok && how === mode && !playingNow()) failMode(mode, 'no moving picture after ' + Math.round(wait / 1000) + ' seconds', tok, src, name); }, wait);
+}
+
+/* 1. Smooth player */
+function gaplessClip(name, src, tok) {
+  setMode('gapless'); seamless = true;
+  watchFor('gapless', tok, src, name, 20000);
+  fetch(LOOPS + name + '.mp4').then(function (r) { if (!r.ok) throw new Error('loop file answered ' + r.status); return r.arrayBuffer(); }).then(function (buf) {
+    if (tok !== loadTok) return; startMSE(buf, tok, name, src);
+  }).catch(function (e) { failMode('gapless', 'the loop file did not load' + (e && e.message ? ' (' + e.message + ')' : ''), tok, src, name); });
 }
 function stopMSE() {
   if (sb) { try { sb.removeEventListener('updateend', pump); } catch (e) {} }
   sb = null; ms = null; seg = null;
   if (msURL) { try { URL.revokeObjectURL(msURL); } catch (e) {} msURL = null; }
 }
-function startMSE(buf, tok, name) {
-  how = 'gapless'; seamless = true; seg = buf; nextN = 0;
-  ms = new MediaSource(); msURL = URL.createObjectURL(ms);
-  vid.loop = false; vid.muted = true; vid.src = msURL;
+function startMSE(buf, tok, name, src) {
+  seg = buf; nextN = 0;
+  try { ms = new MediaSource(); msURL = URL.createObjectURL(ms); } catch (e) { return failMode('gapless', 'MediaSource would not start', tok, src, name); }
+  VA.loop = false; VA.muted = true; VA.src = msURL;
   ms.addEventListener('sourceopen', function () {
     if (tok !== loadTok || !ms) return;
-    try { sb = ms.addSourceBuffer(MIME); } catch (e) { return mseFail(name, tok); }
+    try { sb = ms.addSourceBuffer(MIME); } catch (e) { return failMode('gapless', 'the TV refused the video feed (' + (e && e.name || 'error') + ')', tok, src, name); }
     sb.addEventListener('updateend', pump);
-    sb.addEventListener('error', function () { mseFail(name, tok); });
-    pump(); playSafe(vid);
+    sb.addEventListener('error', function () { failMode('gapless', 'the video feed broke', tok, src, name); });
+    pump(); playSafe(VA);
   });
 }
-function mseFail(name, tok) {
-  if (tok !== loadTok) return;
-  stopMSE(); how = 'loop file (gapless failed)'; vid.loop = true; vid.src = LOOPS + name + '.mp4'; vid.load(); playSafe(vid);
-}
 function pump() {
-  if (!sb || !ms || ms.readyState !== 'open' || sb.updating) return;
-  var t = vid.currentTime, b = sb.buffered, st = b.length ? b.start(0) : 0, en = b.length ? b.end(b.length - 1) : 0;
+  if (how !== 'gapless' || !sb || !ms || ms.readyState !== 'open' || sb.updating) return;
+  var t = VA.currentTime, b = sb.buffered, st = b.length ? b.start(0) : 0, en = b.length ? b.end(b.length - 1) : 0;
   /* Let go of loops already shown, whole loops only, so the player never keeps more than about two. */
   var k = Math.floor(t / PERIOD);
   if (b.length && k >= 1 && k * PERIOD - st > 1) { try { sb.remove(st, k * PERIOD - .01); } catch (e) {} return; }
@@ -234,6 +272,51 @@ function pump() {
   }
 }
 setInterval(pump, 500);
+
+/* 2. Two players taking turns, on the scene's regular file (three loops long) */
+function stopTwo() { clearInterval(twoTimer); twoTimer = null; VA._go = VB._go = false; }
+function twoClip(src, name, tok) {
+  setMode('two'); seamless = true;
+  var url = up(src);
+  VA.src = url; VB.src = url; VB.preload = 'auto';
+  try { VA.load(); VB.load(); } catch (e) {}
+  vid = VA; playSafe(VA);
+  watchFor('two', tok, src, name, 15000);
+  twoTimer = setInterval(function () { twoTick(tok, src, name); }, 30);
+}
+function twoTick(tok, src, name) {
+  if (tok !== loadTok || how !== 'two') return;
+  var a = vid, b = other(a), d = a.duration;
+  if (!d || !isFinite(d) || a.paused) return;
+  if (d - a.currentTime > lead + .03 || b._go) return;
+  b._go = true; var t0 = Date.now(), done = false;
+  function swap() {
+    if (done || tok !== loadTok) return; done = true;
+    b.removeEventListener('playing', swap);
+    lead = Math.min(.8, Math.max(.08, (Date.now() - t0) / 1000)); /* learn how long this TV takes to start the waiting player */
+    b.classList.add('cut'); b.classList.add('show'); a.classList.add('cut');
+    b.style.zIndex = 2; a.style.zIndex = 1; vid = b;
+    try { a.pause(); a.currentTime = 0; } catch (e) {}
+    a._go = false;
+  }
+  b.addEventListener('playing', swap);
+  try { b.currentTime = 0; } catch (e) {}
+  playSafe(b);
+  setTimeout(function () {
+    if (done || tok !== loadTok) return;
+    b.removeEventListener('playing', swap);
+    failMode('two', 'the TV would not start a second player in time', tok, src, name);
+  }, 2500);
+}
+
+/* 3. Plain player, the live page's way */
+function plainClip(src, tok) {
+  setMode('plain');
+  src = up(src); seamless = !/^https?:/i.test(src);
+  vid = VA; VA.loop = seamless; VA.src = src; clipSound(); VA.load(); playSafe(VA);
+  watchTimer = setTimeout(function () { if (tok === loadTok && (vid.readyState < 3 || vid.paused)) report('still loading'); }, 12000);
+}
+
 /* If the picture ever stops moving while it should be playing, nudge it on, and reload the scene if that fails. */
 var stallT = -1, stallN = 0, stallFixes = 0;
 setInterval(function () {
@@ -242,7 +325,7 @@ setInterval(function () {
   if (t !== stallT) { stallT = t; stallN = 0; return; }
   if (++stallN < 3) return;
   stallFixes++; stallN = 0;
-  if (stallFixes % 3 === 0) { loadClip(state.clip); return; }
+  if (stallFixes % 3 === 0) { toastLong('The picture stopped', 'restarting the scene', 5000); loadClip(state.clip); return; }
   if (how === 'gapless') pump();
   try { var b = vid.buffered; for (var i = 0; i < b.length; i++) if (b.end(i) > t + .3) { vid.currentTime = Math.max(t + .05, b.start(i)); break; } } catch (e) {}
   playSafe(vid);
@@ -250,22 +333,32 @@ setInterval(function () {
 function report(what) {
   /* Shows why a clip will not play, on screen, so it can be read off the TV. */
   var e = vid.error, codes = { 1: 'stopped', 2: 'network', 3: 'decode', 4: 'format not supported' };
-  toast('Clip trouble: ' + (e ? codes[e.code] || 'code ' + e.code : what), 'ready ' + vid.readyState + ' · net ' + vid.networkState + ' · ' + (vid.videoWidth || '?') + 'x' + (vid.videoHeight || '?'));
+  toastLong('Clip trouble: ' + (e ? codes[e.code] || 'code ' + e.code : what), 'ready ' + vid.readyState + ' · net ' + vid.networkState + ' · ' + (vid.videoWidth || '?') + 'x' + (vid.videoHeight || '?') + ' · ' + (NAMES[how] || how), 9000);
   fadeEl.classList.add('clear');
 }
-vid.addEventListener('playing', function () { clearTimeout(watchTimer); vid.classList.add('show'); fadeEl.classList.add('clear'); dipEl.classList.remove('on'); clipSound(); });
-vid.addEventListener('timeupdate', function () {
-  if (seamless || !vid.duration || !isFinite(vid.duration) || fading) return;
-  if (vid.currentTime >= vid.duration - .9) { fading = true; dipEl.classList.add('on'); }
+[VA, VB].forEach(function (v) {
+  v.addEventListener('playing', function () {
+    if (v !== vid) return;
+    clearTimeout(watchTimer); clearTimeout(modeTimer);
+    v.classList.add('show'); fadeEl.classList.add('clear'); dipEl.classList.remove('on'); clipSound();
+  });
+  v.addEventListener('error', function () {
+    if (!CLIPS.length || (v !== vid && how !== 'two')) return;
+    var c = CLIPS[state.clip], name = loopName(c.src), codes = { 1: 'stopped', 2: 'network', 3: 'decode', 4: 'format not supported' }, e = v.error;
+    var why = 'the video reported ' + (e ? codes[e.code] || 'error ' + e.code : 'an error');
+    if (how === 'gapless' || how === 'two') return failMode(how, why, loadTok, c.src, name);
+    report('error');
+    if (CLIPS.length > 1) setTimeout(function () { changeClip(1, true); }, 6000);
+  });
 });
-vid.addEventListener('ended', function () {
-  try { vid.currentTime = 0; } catch (e) {} playSafe(vid);
+VA.addEventListener('timeupdate', function () {
+  if (seamless || !VA.duration || !isFinite(VA.duration) || fading) return;
+  if (VA.currentTime >= VA.duration - .9) { fading = true; dipEl.classList.add('on'); }
+});
+VA.addEventListener('ended', function () {
+  if (how !== 'plain') return;
+  try { VA.currentTime = 0; } catch (e) {} playSafe(VA);
   setTimeout(function () { dipEl.classList.remove('on'); fading = false; }, 150);
-});
-vid.addEventListener('error', function () {
-  if (!CLIPS.length) return;
-  report('error');
-  if (CLIPS.length > 1) setTimeout(function () { changeClip(1, true); }, 6000);
 });
 var ROTATE_MS = 10 * 60 * 1000, rotTimer = null;
 function staying() { return !!state.stay; }
@@ -573,20 +666,22 @@ fetch('../clips.txt?t=' + Date.now()).then(function (r) { return r.text(); }).th
   if (!DEBUG) return;
   el.classList.add('on');
   var lastWall = 0, lastMedia = -1, lastPres = -1, seams = 0, seamWorst = 0, seamLast = [], worst = 0, slow = 0, dropped = 0, frames = 0, t0 = 0;
-  var statTok = -1;
-  function onFrame(now, m) {
+  var statTok = -1, lastEl = null;
+  function onFrame(now, m, el) {
+    if (el !== lastEl) { lastEl = el; lastPres = -1; }
     if (statTok !== loadTok) { statTok = loadTok; lastWall = 0; lastMedia = -1; lastPres = -1; seams = 0; seamWorst = 0; seamLast = []; worst = 0; slow = 0; dropped = 0; frames = 0; }
     if (lastWall) {
-      var dt = now - lastWall, seam = OLD || how !== 'gapless' ? m.mediaTime < lastMedia - 1 : Math.floor(m.mediaTime / PERIOD) !== Math.floor(lastMedia / PERIOD);
+      var dt = now - lastWall, seam = how !== 'gapless' ? m.mediaTime < lastMedia - 1 : Math.floor(m.mediaTime / PERIOD) !== Math.floor(lastMedia / PERIOD);
       frames++; if (dt > worst) worst = dt; if (dt > 100) slow++;
       if (lastPres >= 0 && m.presentedFrames - lastPres > 1) dropped += m.presentedFrames - lastPres - 1;
       if (seam) { seams++; if (dt > seamWorst) seamWorst = dt; seamLast.push(Math.round(dt)); if (seamLast.length > 6) seamLast.shift(); }
     } else t0 = now;
     lastWall = now; lastMedia = m.mediaTime; lastPres = m.presentedFrames;
-    vid.requestVideoFrameCallback(onFrame);
   }
-  if (vid.requestVideoFrameCallback) vid.requestVideoFrameCallback(onFrame);
-  vid.addEventListener('emptied', function () { lastWall = 0; lastMedia = -1; lastPres = -1; seams = 0; seamWorst = 0; seamLast = []; worst = 0; slow = 0; dropped = 0; frames = 0; });
+  [VA, VB].forEach(function (el) {
+    if (!el.requestVideoFrameCallback) return;
+    el.requestVideoFrameCallback(function f(now, m) { if (el === vid) onFrame(now, m, el); el.requestVideoFrameCallback(f); });
+  });
   /* ?tour=1 visits every scene, waits for three loop points on each, and lists the results. */
   var TOUR = /[?&]tour=1/.test(location.search), done = [], doneTok = -1, worstDrift = 0;
   setInterval(function () {
@@ -601,7 +696,7 @@ fetch('../clips.txt?t=' + Date.now()).then(function (r) { return r.text(); }).th
   }, 250);
   setInterval(function () {
     var d = clipDrift(), b = vid.buffered, buf = b.length ? (b.end(b.length - 1) - b.start(0)).toFixed(1) + ' s' : 'none';
-    el.textContent = 'Player: ' + (OLD ? 'old (plain loop)' : how) + (vid.requestVideoFrameCallback ? '' : ' · frame timing not available here') +
+    el.textContent = 'Player: ' + (NAMES[how] || how) + (broken.gapless ? ' · smooth player off: ' + broken.gapless : '') + (broken.two ? ' · two players off: ' + broken.two : '') + (vid.requestVideoFrameCallback ? '' : ' · frame timing not available here') +
       '\nLoop points passed: ' + seams + ' · longest wait at a loop point: ' + Math.round(seamWorst) + ' ms · last: ' + seamLast.join(', ') +
       '\nStall recoveries: ' + stallFixes + ' · frames shown: ' + frames + ' · longest wait anywhere: ' + Math.round(worst) + ' ms · waits over 100 ms: ' + slow + ' · frames skipped: ' + dropped +
       '\nSound: ' + (clipSrc ? 'gapless loop, ' + (d === null ? '?' : Math.round(d * 1000)) + ' ms from the picture' : vid.muted ? 'off' : 'from the video file') + ' · held: ' + buf + ' · time ' + vid.currentTime.toFixed(1) + ' s' + (TOUR ? '\nTour ' + done.length + ' of ' + CLIPS.length + (done.length ? ':\n' + done.join('\n') : '') : '');
