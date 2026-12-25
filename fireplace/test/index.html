@@ -190,6 +190,8 @@ var broken = {
 var NAMES = { gapless: 'smooth player', two: 'two players', plain: 'plain player' };
 var loadTok = 0, ms = null, sb = null, seg = null, nextN = 0, msURL = null, how = '', modeTimer = null, twoTimer = null, lead = .3;
 function toastLong(msg, sub, ms2) { toast(msg, sub); clearTimeout(toastTimer); toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, ms2 || 7000); }
+/* Before the list loads, show the last scene's photo so the screen is never black. */
+try { var lastStill = localStorage.getItem('fireplace-test-still'); if (lastStill) { stillEl.src = LOOPS + lastStill + '.jpg'; stillEl.classList.add('on'); fadeEl.classList.add('clear'); } } catch (e) {}
 window.onerror = function (msg, src, line) { toastLong('Page error', String(msg).slice(0, 90) + (line ? ' · line ' + line : ''), 12000); };
 function loopName(src) { var m = /^clips\/([^\/]+)\.mp4$/i.exec(src); return m ? m[1] : null; }
 function other(v) { return v === VA ? VB : VA; }
@@ -207,7 +209,7 @@ function loadClip(i) {
   fading = false;
   var tok = ++loadTok, src = CLIPS[state.clip].src, name = loopName(src);
   dropClipAudio(); stopMSE(); stopTwo(); resetPlayers();
-  if (name) { stillEl.src = LOOPS + name + '.jpg'; stillEl.classList.add('on'); fadeEl.classList.add('clear'); } else stillEl.classList.remove('on');
+  if (name) { stillEl.src = LOOPS + name + '.jpg'; stillEl.classList.add('on'); fadeEl.classList.add('clear'); try { localStorage.setItem('fireplace-test-still', name); } catch (e) {} } else stillEl.classList.remove('on');
   if (name && !OLD) fetch(LOOPS + name + '.wav').then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b2) {
     if (tok !== loadTok) return; clipBytes = b2; clipBuf = null; decodeClip(tok);
   }).catch(function () {});
