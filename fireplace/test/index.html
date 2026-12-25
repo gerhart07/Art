@@ -572,12 +572,24 @@ fetch('../clips.txt?t=' + Date.now()).then(function (r) { return r.text(); }).th
   }
   if (vid.requestVideoFrameCallback) vid.requestVideoFrameCallback(onFrame);
   vid.addEventListener('emptied', function () { lastWall = 0; lastMedia = -1; lastPres = -1; seams = 0; seamWorst = 0; seamLast = []; worst = 0; slow = 0; dropped = 0; frames = 0; });
+  /* ?tour=1 visits every scene, waits for three loop points on each, and lists the results. */
+  var TOUR = /[?&]tour=1/.test(location.search), done = [], tourAt = -1, worstDrift = 0;
+  setInterval(function () {
+    if (!TOUR || !CLIPS.length || done.length >= CLIPS.length) return;
+    var d = clipDrift(); if (d !== null && Math.abs(d) > worstDrift) worstDrift = Math.abs(d);
+    if (tourAt < 0) tourAt = state.clip;
+    if (seams >= 3 && state.clip === tourAt) {
+      done.push(CLIPS[state.clip].name + ': ' + how + ', loop points ' + seamLast.join('/') + ' ms, worst anywhere ' + Math.round(worst) + ' ms, skipped ' + dropped + (clipSrc ? ', sound ' + Math.round(worstDrift * 1000) + ' ms off at most' : ', no sound running'));
+      worstDrift = 0; tourAt = (state.clip + 1) % CLIPS.length;
+      if (done.length < CLIPS.length) goTo(state.clip + 1, true);
+    }
+  }, 250);
   setInterval(function () {
     var d = clipDrift(), b = vid.buffered, buf = b.length ? (b.end(b.length - 1) - b.start(0)).toFixed(1) + ' s' : 'none';
     el.textContent = 'Player: ' + (OLD ? 'old (plain loop)' : how) + (vid.requestVideoFrameCallback ? '' : ' · frame timing not available here') +
       '\nLoop points passed: ' + seams + ' · longest wait at a loop point: ' + Math.round(seamWorst) + ' ms · last: ' + seamLast.join(', ') +
       '\nFrames shown: ' + frames + ' · longest wait anywhere: ' + Math.round(worst) + ' ms · waits over 100 ms: ' + slow + ' · frames skipped: ' + dropped +
-      '\nSound: ' + (clipSrc ? 'gapless loop, ' + (d === null ? '?' : Math.round(d * 1000)) + ' ms from the picture' : vid.muted ? 'off' : 'from the video file') + ' · held: ' + buf + ' · time ' + vid.currentTime.toFixed(1) + ' s';
+      '\nSound: ' + (clipSrc ? 'gapless loop, ' + (d === null ? '?' : Math.round(d * 1000)) + ' ms from the picture' : vid.muted ? 'off' : 'from the video file') + ' · held: ' + buf + ' · time ' + vid.currentTime.toFixed(1) + ' s' + (TOUR ? '\nTour ' + done.length + ' of ' + CLIPS.length + (done.length ? ':\n' + done.join('\n') : '') : '');
   }, 1000);
 })();
 window.__fire = { staying: staying, today: today, weather: function () { return wx; }, state: state, clips: function () { return CLIPS; }, crackle: function () { return !!crackleBuf; }, video: function () { return vid; }, start: start, changeClip: changeClip };
