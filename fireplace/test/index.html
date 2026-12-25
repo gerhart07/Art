@@ -265,10 +265,12 @@ function pump() {
   if (how !== 'gapless' || !sb || !ms || ms.readyState !== 'open' || sb.updating) return;
   var t = VA.currentTime, b = sb.buffered, st = b.length ? b.start(0) : 0, en = b.length ? b.end(b.length - 1) : 0;
   /* Let go of loops already shown, whole loops only, so the player never keeps more than about two. */
-  var k = Math.floor(t / PERIOD);
+  /* Never touch the queue within a second or so of a loop point, so the player is left alone while it crosses one. */
+  var k = Math.floor(t / PERIOD), ph = t - k * PERIOD;
+  if (b.length && (ph < 1.5 || ph > PERIOD - 1)) return;
   if (b.length && k >= 1 && k * PERIOD - st > 1) { try { sb.remove(st, k * PERIOD - .01); } catch (e) {} return; }
-  /* Keep the next loop queued well before it is needed. */
-  if (!b.length || en - t < PERIOD + 3) {
+  /* Keep the next loops queued well before they are needed. */
+  if (!b.length || en - t < 2 * PERIOD) {
     try { sb.timestampOffset = nextN * PERIOD; sb.appendBuffer(seg); nextN++; }
     catch (e) { if (e && e.name === 'QuotaExceededError' && b.length) { try { sb.remove(st, Math.max(st + .01, k * PERIOD - .01)); } catch (e2) {} } }
   }
