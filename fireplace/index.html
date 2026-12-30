@@ -9,7 +9,7 @@
 <style>
 /* A tall fireplace for a TV in portrait. It plays the clips listed in clips.txt.
    Remote: ◀ ▶ change the scene, OK starts the sound, hold OK for settings.
-   Settings can keep one scene on screen, or let scenes rotate by season, holiday, weather and time of day. */
+   Settings can keep one scene on screen, or let scenes rotate in a random order, each one that fits the season and holiday once before any repeats. */
 :root {
   --wall: #000;
   --ink: #f3efe8;
@@ -98,7 +98,7 @@ body.idle, body.idle * { cursor: none !important; }
 (function () {
 'use strict';
 var DIMS = [{ name: 'full', a: 0 }, { name: 'softer', a: .25 }, { name: 'low', a: .45 }, { name: 'night', a: .65 }];
-var state = { clip: 0, crackle: true, vol: 'medium', music: false, dim: 0, rotate: 'none', stay: '' };
+var state = { clip: 0, crackle: true, vol: 'medium', music: false, dim: 0, rotate: 'none', stay: '', seen: [] };
 /* state.stay holds the file of the one scene to keep on screen; empty means scenes rotate on their own. */
 try { var s = JSON.parse(localStorage.getItem('fireplace-clips') || '{}'); for (var k in s) state[k] = s[k]; } catch (e) {}
 function save() { try { localStorage.setItem('fireplace-clips', JSON.stringify(state)); } catch (e) {} }
@@ -153,14 +153,18 @@ function fits(c, t) {
   if (c.tags.some(function (x) { return t.times.indexOf(x) >= 0; })) score += 1;
   return score;
 }
+/* Every scene that fits today plays once, in a new random order, before any repeats. state.seen remembers what has
+   played, even after the page is closed, so a short visit opens on a scene you haven't seen lately. */
+function seenList() { return Object.prototype.toString.call(state.seen) === '[object Array]' ? state.seen : (state.seen = []); }
+function markSeen(src) { var l = seenList().filter(function (x) { return x !== src; }); l.push(src); state.seen = l; }
 function pickClip(avoid) {
-  var t = today(), pool = [];
-  CLIPS.forEach(function (c, i) { var sc = fits(c, t); if (sc > 0 && i !== avoid) pool.push({ i: i, w: sc * sc }); });
-  if (!pool.length) CLIPS.forEach(function (c, i) { if (i !== avoid) pool.push({ i: i, w: 1 }); });
-  if (!pool.length) return avoid;
-  var total = pool.reduce(function (a, p) { return a + p.w; }, 0), r = Math.random() * total;
-  for (var k = 0; k < pool.length; k++) { r -= pool[k].w; if (r <= 0) return pool[k].i; }
-  return pool[pool.length - 1].i;
+  var t = today(), fit = [], seen = seenList(), last = seen[seen.length - 1], pool;
+  CLIPS.forEach(function (c, i) { if (fits(c, t) > 0) fit.push(i); });
+  if (!fit.length) fit = CLIPS.map(function (c, i) { return i; });
+  pool = fit.filter(function (i) { return i !== avoid && seen.indexOf(CLIPS[i].src) < 0; });
+  if (!pool.length) { state.seen = []; pool = fit.filter(function (i) { return i !== avoid && CLIPS[i].src !== last; }); }
+  if (!pool.length) pool = fit;
+  return pool[Math.floor(Math.random() * pool.length)];
 }
 function updateWeather() {
   /* City-level only (Brea, California), the same as the art wall. Open-Meteo needs no key. */
@@ -208,6 +212,7 @@ function loadClip(i) {
   if (!CLIPS.length) return;
   state.clip = (i + CLIPS.length) % CLIPS.length;
   if (state.stay) state.stay = CLIPS[state.clip].src; /* stepping with ◀ ▶ while a scene is kept keeps the new one */
+  markSeen(CLIPS[state.clip].src);
   save();
   fading = false;
   var tok = ++loadTok, src = CLIPS[state.clip].src, name = loopName(src);
@@ -536,7 +541,7 @@ function menuItems() {
   var items = [
     { t: 'Scene: ' + (CLIPS.length ? CLIPS[state.clip].name : 'none listed'), a: function () { changeClip(1); } },
     { t: staying() ? 'Scenes: stay on this one' : 'Scenes: rotate', a: function () {
-        if (staying()) { state.stay = ''; save(); rotateSoon(); toast('Scenes rotate', 'by season, weather and time of day'); }
+        if (staying()) { state.stay = ''; save(); rotateSoon(); toast('Scenes rotate', 'in a new order each time'); }
         else if (CLIPS.length) { state.stay = CLIPS[state.clip].src; save(); clearTimeout(rotTimer); toast('Staying on ' + CLIPS[state.clip].name); }
       } },
     { t: 'Crackle: ' + (state.crackle ? state.vol : 'off'), a: function () {
