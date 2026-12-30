@@ -123,5 +123,15 @@ var PICKS = [
   ["Yellow leaf on red (Unsplash).jpg", "flora", "autumn", 50, 50],
   ["Francisco Iturrino - Garden - Google Art Project.jpg", "paint", "summer", 45, 50],
   ["Santiago Rusiñol - Gardens of the Generalife - Google Art Project (8AF4AAxKEZmchg).jpg", "paint", "", 48, 50],
-  ["Cell door detail.jpg", "abst", "", 50, 50]
+  ["Cell door detail.jpg", "abst", "", 50, 50],
+  ["Space needle at night dllu.jpg", "city", "night", 50, 50],
+  ["Reynisdrangar03(js).jpg", "sea", "storm", 45, 50],
+  ["Cape Nelson Lighthouse, Portland, Australia (Unsplash).jpg", "sea", "evening night", 52, 50],
+  ["Bismarck tower Glauchau - night view (aka).jpg", "arch", "night", 50, 50],
+  ["Daslook. Allium ursinum, zwellende bloemknop. 18-04-2022 (actm.) 04.jpg", "flora", "spring", 48, 50],
+  ["Under Hell Gate Bridge on Randalls Island (60104).jpg", "arch", "", 50, 50],
+  ["Black and white facade (Unsplash).jpg", "arch", "bw", 50, 50],
+  ["Pylon of Ada Bridge by night (Sava river, Belgrade, Serbia).jpg", "abst", "night bw", 58, 50],
+  ["Arcades of the Great Mosque Okba of Kairouan.jpg", "arch", "bw", 50, 50],
+  ["Cologne Museum Ludwig Roof at Dusk.jpg", "abst", "evening", 45, 50]
 ];
